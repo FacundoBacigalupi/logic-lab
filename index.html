@@ -9,38 +9,37 @@
   <body>
     <header>
       <strong>Logic Lab</strong>
-      <button id="new">Nuevo</button>
-      <button id="save" title="Ctrl+S">Guardar</button>
-      <button id="save-as">Guardar como…</button>
-      <button id="undo" title="Ctrl+Z">Deshacer</button>
-      <button id="fit">Centrar</button>
+      <button id="new" data-text="new"></button>
+      <button id="save" title="Ctrl+S" data-text="save"></button>
+      <button id="save-as" data-text="saveAs"></button>
+      <button id="undo" title="Ctrl+Z" data-text="undo"></button>
+      <button id="fit" data-text="fit"></button>
       <span class="separator"></span>
       <button id="play"></button>
-      <button id="step">Paso</button>
+      <button id="step" data-text="step"></button>
       <select id="speed" title="Velocidad del reloj">
-        <option value="0.5">0,5 Hz</option>
+        <option value="0.5" data-text="slow"></option>
         <option value="1" selected>1 Hz</option>
         <option value="4">4 Hz</option>
         <option value="16">16 Hz</option>
       </select>
       <span class="separator"></span>
-      <button id="export">Exportar</button>
-      <button id="import">Importar</button>
+      <button id="export" data-text="export"></button>
+      <button id="import" data-text="import"></button>
+      <span class="separator"></span>
+      <button id="language" data-text="otherLanguage"></button>
       <input id="file" type="file" accept=".json,application/json" hidden />
     </header>
     <main>
       <aside id="palette"></aside>
       <section>
         <nav id="crumbs"></nav>
-        <div id="inspector" hidden><label>Nombre <input id="label" maxlength="12" /></label></div>
+        <div id="inspector" hidden><label><span data-text="name"></span> <input id="label" maxlength="12" /></label></div>
         <svg id="board"><g id="scene"></g></svg>
-        <p id="empty">
-          Arrastrá piezas desde la izquierda y unilas tirando de un punto a otro.<br />
-          O tocá «abrir» en un ejemplo para verlo funcionar.
-        </p>
+        <p id="empty" data-text="empty"></p>
         <footer>
           <span id="status"></span>
-          <span>Doble clic: entrar a un chip · Clic central o Supr: borrar · Ctrl+D: duplicar · Rueda: zoom · Clic derecho: mover la vista</span>
+          <span data-text="help"></span>
         </footer>
       </section>
     </main>

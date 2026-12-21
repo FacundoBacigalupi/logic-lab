@@ -17,9 +17,8 @@ npm run preview   # serve the build
 ## Adding a gate
 
 1. Add its name to `GateType` in `types.ts` and its function to `GATES` in `parts.ts`.
-2. Add its shape to `gateShape` and its name to `NAMES` in `draw.ts`.
-3. List it in the gates group of `renderPalette` in `main.ts`.
+2. Add its shape to `gateShape` and its type to `BUILTINS` in `draw.ts`.
 
 ## Adding an example
 
-In `examples.ts`, list each part with what feeds its inputs; the layout is automatic. Use `place` to position the parts by hand, add the chip to `EXAMPLES` and add a test.
+In `examples.ts`, list each part with what feeds its inputs; the layout is automatic. Use `place` to position the parts by hand, add the chip to `EXAMPLES`, its name in both languages to `i18n.ts` and a test.

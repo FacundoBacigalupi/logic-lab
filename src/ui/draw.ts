@@ -1,6 +1,7 @@
 import { chipId, isGate, pinsOf } from '../engine/parts';
-import type { GateType, Part } from '../engine/types';
-import { resolve } from './store';
+import type { BuiltinType, GateType, Part } from '../engine/types';
+import { t } from './i18n';
+import { chipName, resolve } from './store';
 
 export const GRID = 20;
 
@@ -9,20 +10,10 @@ export interface Point {
   y: number;
 }
 
-export const NAMES: Record<string, string> = {
-  switch: 'Interruptor',
-  button: 'Botón',
-  clock: 'Reloj',
-  led: 'Luz',
-  hex: 'Display hex',
-  and: 'AND',
-  or: 'OR',
-  not: 'NOT',
-  nand: 'NAND',
-  nor: 'NOR',
-  xor: 'XOR',
-  xnor: 'XNOR',
-};
+export const BUILTINS: BuiltinType[] = ['switch', 'button', 'clock', 'led', 'hex', 'not', 'and', 'or', 'nand', 'nor', 'xor', 'xnor'];
+
+/** Gates are called the same in every language. */
+export const partName = (type: BuiltinType) => (isGate(type) ? type.toUpperCase() : t(type));
 
 export const escapeHtml = (text: string) =>
   text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -32,7 +23,7 @@ export function size(part: Part): { w: number; h: number } {
   const pins = pinsOf(part, resolve);
   if (id !== undefined) {
     const longest = (names: string[]) => Math.max(0, ...names.map((n) => n.length));
-    const text = Math.max((resolve(id)?.name.length ?? 1) * 7, (longest(pins.inputs) + longest(pins.outputs)) * 7 + 20);
+    const text = Math.max((chipName(id)?.length ?? 1) * 7, (longest(pins.inputs) + longest(pins.outputs)) * 7 + 20);
     return { w: Math.ceil((text + 20) / GRID) * GRID, h: Math.max(pins.inputs.length, pins.outputs.length, 1) * GRID + 40 };
   }
   if (part.type === 'hex') return { w: 60, h: 100 };
@@ -85,7 +76,7 @@ export function drawPart(part: Part, level: (side: 'i' | 'o', index: number) => 
 
   if (id !== undefined) {
     svg += `<rect class="body chip" width="${w}" height="${h}" rx="6"/>`;
-    svg += `<text class="title" x="${w / 2}" y="17">${escapeHtml(resolve(id)?.name ?? '¿chip borrado?')}</text>`;
+    svg += `<text class="title" x="${w / 2}" y="17">${escapeHtml(chipName(id) ?? t('deletedChip'))}</text>`;
     pins.inputs.forEach((name, i) => (svg += `<text class="pin-name" x="9" y="${44 + i * GRID}">${escapeHtml(name)}</text>`));
     pins.outputs.forEach(
       (name, i) => (svg += `<text class="pin-name end" x="${w - 9}" y="${44 + i * GRID}">${escapeHtml(name)}</text>`),

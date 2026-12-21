@@ -8,6 +8,7 @@
 | `src/engine/examples.ts` | Built-in library and its layout |
 | `src/ui/draw.ts` | SVG of each part and pin positions |
 | `src/ui/router.ts` | Wire routing |
+| `src/ui/i18n.ts` | Spanish and English texts |
 | `src/ui/store.ts` | Library, board draft, export and import |
 | `src/main.ts` | Editor state, input handling and rendering |
 
@@ -31,4 +32,4 @@ A* over a 10 px grid. Parts are obstacles, turns and crossings cost extra, wires
 
 ## Storage
 
-`localStorage`: `logic-lab.library` (own chips) and `logic-lab.draft` (the board). Exported files are `{ "format": "logic-lab", "version": 1, "chips": [...] }`.
+`localStorage`: `logic-lab.library` (own chips), `logic-lab.draft` (the board) and `logic-lab.language`. Exported files are `{ "format": "logic-lab", "version": 1, "chips": [...] }`.

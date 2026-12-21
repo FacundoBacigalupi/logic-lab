@@ -1,6 +1,6 @@
 # Usage
 
-The interface is in Spanish; button names are given as they appear.
+The interface is in Spanish or English, following the browser; the «English» / «Español» button switches it. Button names are given in Spanish.
 
 ## Building a circuit
 

@@ -2,7 +2,7 @@
 
 > 📚 Educational project, built with the help of AI.
 
-Interactive logic circuit simulator in the browser: wire up gates, save the circuit as a chip and use it to build bigger ones, from a half adder to a 4-bit ALU. The interface is in Spanish.
+Interactive logic circuit simulator in the browser: wire up gates, save the circuit as a chip and use it to build bigger ones, from a half adder to a 4-bit ALU. The interface is available in Spanish and English.
 
 ![4-bit ALU](Docs/img/alu.png)
 

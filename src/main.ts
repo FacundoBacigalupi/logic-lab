@@ -2,7 +2,8 @@ import { EXAMPLES } from './engine/examples';
 import { chipId, chipUses, pinsOf } from './engine/parts';
 import { Simulator } from './engine/simulator';
 import type { BuiltinType, Circuit, Part, PinRef, Wire } from './engine/types';
-import { drawPart, escapeHtml, GRID, NAMES, pinPosition, size, wirePath, type Point } from './ui/draw';
+import { BUILTINS, drawPart, escapeHtml, GRID, partName, pinPosition, size, wirePath, type Point } from './ui/draw';
+import { language, setLanguage, t, type Key } from './ui/i18n';
 import { elbow, junctions, route } from './ui/router';
 import * as store from './ui/store';
 import './styles.css';
@@ -69,14 +70,14 @@ function addPart(type: Part['type'], at: Point): void {
   if (readOnly()) return;
   const inner = chipId(type);
   if (inner && doc.chipId && chipUses(inner, doc.chipId, store.resolve)) {
-    alert('Ese chip contiene al circuito que estás editando: no puede ir adentro de sí mismo.');
+    alert(t('recursion'));
     return;
   }
   remember();
   const part: Part = { id: store.newId('p'), type, x: 0, y: 0 };
   if (type === 'switch' || type === 'button' || type === 'led') {
     // Inputs and outputs get a name, since it becomes the pin name of a chip.
-    const prefix = type === 'led' ? 'S' : 'E';
+    const prefix = t(type === 'led' ? 'outputPrefix' : 'inputPrefix');
     const taken = new Set(doc.circuit.parts.map((p) => p.label));
     let n = 1;
     while (taken.has(prefix + n)) n++;
@@ -142,7 +143,7 @@ function connect(a: PinRef & { side: 'i' | 'o' }, b: PinRef & { side: 'i' | 'o' 
 // ---------------------------------------------------------------- documents
 
 function open(next: store.Doc): void {
-  if (doc.dirty && doc.circuit.parts.length && !confirm('Hay cambios sin guardar. ¿Descartarlos?')) return;
+  if (doc.dirty && doc.circuit.parts.length && !confirm(t('discard'))) return;
   doc = next;
   prune(doc.circuit);
   inside = [];
@@ -161,11 +162,18 @@ function openChip(id: string): void {
   open({ chipId: id, name: chip.name, circuit: structuredClone(chip.circuit), dirty: false });
 }
 
+/** Name of the board; empty while it has none. Examples are translated. */
+function docName(): string {
+  if (doc.chipId && store.resolve(doc.chipId)) return store.chipName(doc.chipId)!;
+  // Drafts saved before there was a second language stored the Spanish word.
+  return doc.name === 'Sin nombre' ? '' : doc.name;
+}
+
 function save(asNew: boolean): void {
-  if (!doc.circuit.parts.length) return alert('El circuito está vacío.');
+  if (!doc.circuit.parts.length) return alert(t('emptyCircuit'));
   let { chipId: id, name } = doc;
   if (asNew || !id || !store.isOwn(id)) {
-    const answer = prompt('Nombre del chip:', name === 'Sin nombre' ? '' : name)?.trim();
+    const answer = prompt(t('chipName'), docName())?.trim();
     if (!answer) return;
     name = answer;
     id = store.newId('chip');
@@ -180,9 +188,9 @@ function save(asNew: boolean): void {
 
 function removeChip(id: string): void {
   const users = store.usersOf(id);
-  if (users.length) return alert(`No se puede borrar: lo usan ${users.map((c) => c.name).join(', ')}.`);
-  if (doc.circuit.parts.some((p) => chipId(p.type) === id)) return alert('No se puede borrar: está en la mesa.');
-  if (!confirm(`¿Borrar "${store.resolve(id)?.name}" de tu librería?`)) return;
+  if (users.length) return alert(t('usedBy', { names: users.map((c) => c.name).join(', ') }));
+  if (doc.circuit.parts.some((p) => chipId(p.type) === id)) return alert(t('onBoard'));
+  if (!confirm(t('confirmDelete', { name: store.chipName(id) ?? '' }))) return;
   store.deleteChip(id);
   if (doc.chipId === id) {
     doc = { ...doc, chipId: null, dirty: true };
@@ -291,14 +299,14 @@ function render(): void {
   const level = (w: Wire) => sim.pin(pathOf(w.from.part), 'o', w.from.pin);
   scene.innerHTML = [...circuit.wires].sort((a, b) => level(a) - level(b)).map(wire).join('') + dots + circuit.parts.map(part).join('') + overlay;
 
-  const crumbs = [doc.name + (doc.dirty ? ' •' : ''), ...inside.map((level) => store.resolve(level.chip)?.name ?? '?')];
+  const crumbs = [(docName() || t('untitled')) + (doc.dirty ? ' •' : ''), ...inside.map((level) => store.chipName(level.chip) ?? '?')];
   $('#crumbs').innerHTML = crumbs
     .map((name, i) => `<button data-depth="${i}" ${i === inside.length ? 'disabled' : ''}>${escapeHtml(name)}</button>`)
     .join('<span>›</span>');
   $('#status').textContent = sim.unstable
-    ? '⚠ El circuito oscila: hay un lazo que nunca se estabiliza.'
+    ? t('oscillates')
     : readOnly()
-      ? 'Viendo el interior de un chip en vivo (solo lectura).'
+      ? t('readOnly')
       : '';
   $('#empty').hidden = circuit.parts.length > 0;
   renderInspector();
@@ -324,19 +332,19 @@ function renderPalette(): void {
     item(
       `chip:${id}`,
       name,
-      `<button class="small" data-open="${escapeHtml(id)}" title="Abrir para ver o editar">abrir</button>` +
-        (own ? `<button class="small" data-delete="${escapeHtml(id)}" title="Borrar">✕</button>` : ''),
+      `<button class="small" data-open="${escapeHtml(id)}" title="${t('openTitle')}">${t('open')}</button>` +
+        (own ? `<button class="small" data-delete="${escapeHtml(id)}" title="${t('delete')}">✕</button>` : ''),
     );
   const group = (title: string, items: string) => `<h2>${title}</h2><ul>${items}</ul>`;
-  const builtins = (types: BuiltinType[]) => types.map((t) => item(t, NAMES[t])).join('');
+  const builtins = (types: BuiltinType[]) => types.map((type) => item(type, partName(type))).join('');
   $('#palette').innerHTML =
-    group('Entradas y salidas', builtins(['switch', 'button', 'clock', 'led', 'hex'])) +
-    group('Compuertas', builtins(['not', 'and', 'or', 'nand', 'nor', 'xor', 'xnor'])) +
+    group(t('io'), builtins(BUILTINS.slice(0, 5))) +
+    group(t('gates'), builtins(BUILTINS.slice(5))) +
     group(
-      'Mis circuitos',
-      store.library.map((c) => chipItem(c.id, c.name, true)).join('') || '<li class="hint">Todavía no guardaste ninguno.</li>',
+      t('mine'),
+      store.library.map((c) => chipItem(c.id, c.name, true)).join('') || `<li class="hint">${t('none')}</li>`,
     ) +
-    group('Ejemplos', EXAMPLES.map((c) => chipItem(c.id, c.name, false)).join(''));
+    group(t('examples'), EXAMPLES.map((c) => chipItem(c.id, store.chipName(c.id)!, false)).join(''));
 }
 
 // ---------------------------------------------------------------- pointer
@@ -503,7 +511,7 @@ board.addEventListener('drop', (event) => {
   event.preventDefault();
   const type = event.dataTransfer?.getData('text/plain') ?? '';
   const inner = chipId(type as Part['type']);
-  if (type in NAMES || (inner && store.resolve(inner))) addPart(type as Part['type'], toWorld(event));
+  if ((BUILTINS as string[]).includes(type) || (inner && store.resolve(inner))) addPart(type as Part['type'], toWorld(event));
 });
 
 $('#crumbs').addEventListener('click', (event) => {
@@ -525,7 +533,7 @@ $<HTMLInputElement>('#label').addEventListener('change', (event) => {
 });
 
 $('#new').addEventListener('click', () =>
-  open({ chipId: null, name: 'Sin nombre', circuit: { parts: [], wires: [] }, dirty: false }),
+  open({ chipId: null, name: '', circuit: { parts: [], wires: [] }, dirty: false }),
 );
 $('#save').addEventListener('click', () => save(false));
 $('#save-as').addEventListener('click', () => save(true));
@@ -553,9 +561,9 @@ $<HTMLInputElement>('#file').addEventListener('change', async (event) => {
     rebuild();
     render();
     renderPalette();
-    alert(`Se importaron ${count} circuitos.`);
+    alert(t('imported', { count }));
   } catch (error) {
-    alert(`No se pudo importar: ${(error as Error).message}`);
+    alert(t('importFailed', { error: (error as Error).message }));
   }
   input.value = '';
 });
@@ -599,7 +607,7 @@ function schedule(): void {
   const hertz = Number($<HTMLSelectElement>('#speed').value);
   // Two ticks (up and down) per cycle.
   if (running) timer = window.setInterval(step, 500 / hertz);
-  $('#play').textContent = running ? '⏸ Pausar reloj' : '▶ Correr reloj';
+  $('#play').textContent = t(running ? 'pause' : 'play');
 }
 
 $('#play').addEventListener('click', () => {
@@ -613,7 +621,23 @@ $('#step').addEventListener('click', () => {
 });
 $('#speed').addEventListener('change', schedule);
 
+/** Fills the texts that are written in the page itself. */
+function translate(): void {
+  document.documentElement.lang = language;
+  for (const element of document.querySelectorAll<HTMLElement>('[data-text]')) element.innerHTML = t(element.dataset.text as Key);
+  $<HTMLSelectElement>('#speed').title = t('speed');
+}
+
+$('#language').addEventListener('click', () => {
+  setLanguage(language === 'es' ? 'en' : 'es');
+  translate();
+  renderPalette();
+  render();
+  $('#play').textContent = t(running ? 'pause' : 'play');
+});
+
 prune(doc.circuit);
+translate();
 renderPalette();
 fit();
 render();

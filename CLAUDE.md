@@ -4,7 +4,7 @@ Web logic circuit simulator where saved circuits are reused as chips. A later st
 
 ## Project rules
 
-- Commits, code comments and repository files go in **English**. The app's interface is in **Spanish**.
+- Commits, code comments and repository files go in **English**. The app's interface is in **Spanish and English**: add every text to both in `src/ui/i18n.ts`.
 - `src/engine` has no UI or DOM code, so it can be tested alone and grow other kinds of parts.
 - A part is "something with pins". Keep new components (and the future microcontroller) within that model.
 - No runtime dependencies so far; say why before adding one.
