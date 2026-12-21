@@ -1,0 +1,147 @@
+import { describe, expect, it } from 'vitest';
+import { EXAMPLES } from '../src/engine/examples';
+import { pinsOf } from '../src/engine/parts';
+import { Simulator } from '../src/engine/simulator';
+import { route } from '../src/ui/router';
+import type { ChipDef, Circuit } from '../src/engine/types';
+
+const resolve = (id: string) => EXAMPLES.find((c) => c.id === id);
+
+/** Places one example chip on an empty board with a switch per input. */
+function bench(id: string, extra: ChipDef[] = []) {
+  const find = (key: string) => extra.find((c) => c.id === key) ?? resolve(key);
+  const pins = pinsOf({ id: 'u', type: `chip:${id}`, x: 0, y: 0 }, find);
+  const circuit: Circuit = {
+    parts: [
+      { id: 'u', type: `chip:${id}`, x: 0, y: 0 },
+      ...pins.inputs.map((name, i) => ({ id: name, type: 'switch' as const, x: 0, y: i })),
+    ],
+    wires: pins.inputs.map((name, i) => ({ id: name, from: { part: name, pin: 0 }, to: { part: 'u', pin: i } })),
+  };
+  const sim = new Simulator(circuit, find);
+  return {
+    set: (name: string, value: number) => sim.setSource(name, value === 1),
+    get: (name: string) => sim.pin('u', 'o', pins.outputs.indexOf(name)),
+    write: (prefix: string, value: number) => {
+      for (let i = 0; i < 4; i++) sim.setSource(`${prefix}${i}`, ((value >> i) & 1) === 1);
+    },
+    read: (prefix: string) => [0, 1, 2, 3].reduce((n, i) => n | (sim.pin('u', 'o', pins.outputs.indexOf(`${prefix}${i}`)) << i), 0),
+    sim,
+  };
+}
+
+describe('library', () => {
+  it('adds every pair of 4-bit numbers', () => {
+    const t = bench('ex-adder-4');
+    for (let a = 0; a < 16; a++) {
+      for (let b = 0; b < 16; b++) {
+        t.write('A', a);
+        t.write('B', b);
+        expect(t.read('S') + 16 * t.get('Cout')).toBe(a + b);
+      }
+    }
+  });
+
+  it('runs the four ALU operations', () => {
+    const t = bench('ex-alu-4');
+    const ops = [
+      (a: number, b: number) => (a + b) & 15,
+      (a: number, b: number) => (a - b) & 15,
+      (a: number, b: number) => a & b,
+      (a: number, b: number) => a | b,
+    ];
+    ops.forEach((op, code) => {
+      t.set('OP0', code & 1);
+      t.set('OP1', code >> 1);
+      for (let a = 0; a < 16; a++) {
+        for (let b = 0; b < 16; b++) {
+          t.write('A', a);
+          t.write('B', b);
+          expect(t.read('Y'), `op ${code}: ${a}, ${b}`).toBe(op(a, b));
+        }
+      }
+    });
+  });
+
+  it('stores bits in the SR latch', () => {
+    const t = bench('ex-sr-latch');
+    t.set('S', 1);
+    t.set('S', 0);
+    expect(t.get('Q')).toBe(1);
+    t.set('R', 1);
+    t.set('R', 0);
+    expect(t.get('Q')).toBe(0);
+  });
+
+  it('captures D only on the rising edge', () => {
+    const t = bench('ex-d-flip-flop');
+    t.set('D', 1);
+    expect(t.get('Q')).toBe(0);
+    t.set('CLK', 1);
+    expect(t.get('Q')).toBe(1);
+    t.set('D', 0);
+    expect(t.get('Q')).toBe(1);
+    t.set('CLK', 0);
+    expect(t.get('Q')).toBe(1);
+    t.set('CLK', 1);
+    expect(t.get('Q')).toBe(0);
+  });
+
+  it('loads the register', () => {
+    const t = bench('ex-register-4');
+    for (const value of [5, 10, 15, 0, 9]) {
+      t.write('D', value);
+      t.set('CLK', 1);
+      t.set('CLK', 0);
+      t.write('D', ~value & 15);
+      expect(t.read('Q')).toBe(value);
+    }
+  });
+
+  it('counts clock cycles', () => {
+    const t = bench('ex-counter-4');
+    const start = t.read('Q');
+    for (let cycle = 1; cycle <= 20; cycle++) {
+      t.sim.tick();
+      t.sim.tick();
+      expect(t.read('Q')).toBe((start + cycle) % 16);
+    }
+  });
+});
+
+describe('router', () => {
+  it('goes around a part with straight segments', () => {
+    const box = { x: 100, y: 0, w: 60, h: 100 };
+    const [path] = route([box], [{ from: { x: 40, y: 50 }, to: { x: 240, y: 50 }, net: 'a' }]);
+    expect(path[0]).toEqual({ x: 40, y: 50 });
+    expect(path.at(-1)).toEqual({ x: 240, y: 50 });
+    for (let i = 1; i < path.length; i++) {
+      const [a, b] = [path[i - 1], path[i]];
+      expect(a.x === b.x || a.y === b.y).toBe(true);
+      const crosses =
+        Math.max(a.x, b.x) >= box.x && Math.min(a.x, b.x) <= box.x + box.w &&
+        Math.max(a.y, b.y) >= box.y && Math.min(a.y, b.y) <= box.y + box.h;
+      expect(crosses).toBe(false);
+    }
+  });
+});
+
+describe('simulator', () => {
+  const loop: Circuit = {
+    parts: [{ id: 'n', type: 'not', x: 0, y: 0 }],
+    wires: [{ id: 'w', from: { part: 'n', pin: 0 }, to: { part: 'n', pin: 0 } }],
+  };
+
+  it('reports oscillation instead of hanging', () => {
+    expect(new Simulator(loop, resolve).unstable).toBe(true);
+  });
+
+  it('keeps memory state when the circuit is rebuilt', () => {
+    const circuit = resolve('ex-sr-latch')!.circuit;
+    const first = new Simulator(circuit, resolve);
+    first.setSource('S', true);
+    first.setSource('S', false);
+    const second = new Simulator(circuit, resolve, first);
+    expect(second.pin('q', 'o', 0)).toBe(1);
+  });
+});

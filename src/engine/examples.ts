@@ -1,0 +1,248 @@
+import type { BuiltinType, ChipDef, Circuit, Part } from './types';
+
+/** `'part'` or `['part', outputPin]`. */
+type Ref = string | [string, number];
+
+/**
+ * Small builder for the built-in library: list the parts with what feeds each
+ * input, and the layout is computed from the depth of every part.
+ */
+function chip(id: string, name: string, parts: [string, BuiltinType | `chip:${string}`, ...Ref[]][]): ChipDef {
+  const circuit: Circuit = { parts: [], wires: [] };
+  const inputs = new Map(parts.map(([key, , ...refs]) => [key, refs.map((r) => (Array.isArray(r) ? r : ([r, 0] as const)))]));
+  const depth = new Map<string, number>();
+  const visit = (key: string, path: Set<string>): number => {
+    const known = depth.get(key);
+    if (known !== undefined) return known;
+    path.add(key);
+    let d = 0;
+    // Feedback loops are skipped so that latches get a finite depth.
+    for (const [from] of inputs.get(key) ?? []) if (!path.has(from)) d = Math.max(d, visit(from, path) + 1);
+    path.delete(key);
+    depth.set(key, d);
+    return d;
+  };
+  parts.forEach(([key]) => visit(key, new Set()));
+  const last = Math.max(...depth.values());
+  // Next free y in each column; parts with more inputs take more room.
+  const bottoms = new Map<number, number>();
+  for (const [key, type, ...refs] of parts) {
+    const column = type === 'led' || type === 'hex' ? last : depth.get(key)!;
+    const y = bottoms.get(column) ?? 40;
+    bottoms.set(column, y + Math.max(60, refs.length * 20 + 20) + 40);
+    const part: Part = { id: key, type, x: 60 + column * 180, y };
+    if (type === 'switch' || type === 'button' || type === 'led' || type === 'clock') part.label = key;
+    circuit.parts.push(part);
+    inputs.get(key)!.forEach(([from, pin], i) => {
+      circuit.wires.push({ id: `${key}.${i}`, from: { part: from, pin }, to: { part: key, pin: i } });
+    });
+  }
+  const keys = (...types: string[]) => parts.filter(([, type]) => types.includes(type)).map(([key]) => key);
+  return { id, name, circuit, ports: { inputs: keys('switch', 'button'), outputs: keys('led') } };
+}
+
+/** Replaces the automatic layout; used to draw multi-bit circuits one bit per row. */
+function place(def: ChipDef, positions: Record<string, [number, number]>): void {
+  for (const part of def.circuit.parts) {
+    const at = positions[part.id];
+    if (at) [part.x, part.y] = at;
+  }
+}
+
+/** Positions for the parts of bit 0 to 3, `pitch` apart. */
+function rows(pitch: number, columns: Record<string, [number, number]>): Record<string, [number, number]> {
+  const entries = [0, 1, 2, 3].flatMap((i) =>
+    Object.entries(columns).map(([prefix, [x, y]]) => [prefix + i, [x, y + i * pitch] as [number, number]] as const),
+  );
+  return Object.fromEntries(entries);
+}
+
+const halfAdder = chip('ex-half-adder', 'Medio sumador', [
+  ['A', 'switch'],
+  ['B', 'switch'],
+  ['x', 'xor', 'A', 'B'],
+  ['a', 'and', 'A', 'B'],
+  ['S', 'led', 'x'],
+  ['C', 'led', 'a'],
+]);
+
+const fullAdder = chip('ex-full-adder', 'Sumador completo', [
+  ['A', 'switch'],
+  ['B', 'switch'],
+  ['Cin', 'switch'],
+  ['h1', 'chip:ex-half-adder', 'A', 'B'],
+  ['h2', 'chip:ex-half-adder', 'h1', 'Cin'],
+  ['o', 'or', ['h1', 1], ['h2', 1]],
+  ['S', 'led', 'h2'],
+  ['Cout', 'led', 'o'],
+]);
+
+const adder4 = chip('ex-adder-4', 'Sumador de 4 bits', [
+  ['A0', 'switch'],
+  ['A1', 'switch'],
+  ['A2', 'switch'],
+  ['A3', 'switch'],
+  ['B0', 'switch'],
+  ['B1', 'switch'],
+  ['B2', 'switch'],
+  ['B3', 'switch'],
+  ['Cin', 'switch'],
+  ['f0', 'chip:ex-full-adder', 'A0', 'B0', 'Cin'],
+  ['f1', 'chip:ex-full-adder', 'A1', 'B1', ['f0', 1]],
+  ['f2', 'chip:ex-full-adder', 'A2', 'B2', ['f1', 1]],
+  ['f3', 'chip:ex-full-adder', 'A3', 'B3', ['f2', 1]],
+  ['S0', 'led', 'f0'],
+  ['S1', 'led', 'f1'],
+  ['S2', 'led', 'f2'],
+  ['S3', 'led', 'f3'],
+  ['Cout', 'led', ['f3', 1]],
+]);
+
+// In both latches the inverted gate is listed first so that Q powers on at 0.
+const srLatch = chip('ex-sr-latch', 'Latch SR', [
+  ['S', 'button'],
+  ['R', 'button'],
+  ['nq', 'nor', 'S', 'q'],
+  ['q', 'nor', 'R', 'nq'],
+  ['Q', 'led', 'q'],
+  ['!Q', 'led', 'nq'],
+]);
+
+const dLatch = chip('ex-d-latch', 'Latch D', [
+  ['D', 'switch'],
+  ['E', 'switch'],
+  ['s', 'nand', 'D', 'E'],
+  ['r', 'nand', 's', 'E'],
+  ['nq', 'nand', 'r', 'q'],
+  ['q', 'nand', 's', 'nq'],
+  ['Q', 'led', 'q'],
+  ['!Q', 'led', 'nq'],
+]);
+
+const dFlipFlop = chip('ex-d-flip-flop', 'Flip-flop D', [
+  ['D', 'switch'],
+  ['CLK', 'switch'],
+  ['n', 'not', 'CLK'],
+  ['master', 'chip:ex-d-latch', 'D', 'n'],
+  ['slave', 'chip:ex-d-latch', 'master', 'CLK'],
+  ['Q', 'led', 'slave'],
+  ['!Q', 'led', ['slave', 1]],
+]);
+
+const register4 = chip('ex-register-4', 'Registro de 4 bits', [
+  ['D0', 'switch'],
+  ['D1', 'switch'],
+  ['D2', 'switch'],
+  ['D3', 'switch'],
+  ['CLK', 'switch'],
+  ['f0', 'chip:ex-d-flip-flop', 'D0', 'CLK'],
+  ['f1', 'chip:ex-d-flip-flop', 'D1', 'CLK'],
+  ['f2', 'chip:ex-d-flip-flop', 'D2', 'CLK'],
+  ['f3', 'chip:ex-d-flip-flop', 'D3', 'CLK'],
+  ['Q0', 'led', 'f0'],
+  ['Q1', 'led', 'f1'],
+  ['Q2', 'led', 'f2'],
+  ['Q3', 'led', 'f3'],
+]);
+
+// Ripple counter: each stage toggles when the previous one falls.
+const counter4 = chip('ex-counter-4', 'Contador de 4 bits', [
+  ['CLK', 'clock'],
+  ['f0', 'chip:ex-d-flip-flop', ['f0', 1], 'CLK'],
+  ['f1', 'chip:ex-d-flip-flop', ['f1', 1], ['f0', 1]],
+  ['f2', 'chip:ex-d-flip-flop', ['f2', 1], ['f1', 1]],
+  ['f3', 'chip:ex-d-flip-flop', ['f3', 1], ['f2', 1]],
+  ['Q3', 'led', 'f3'],
+  ['Q2', 'led', 'f2'],
+  ['Q1', 'led', 'f1'],
+  ['Q0', 'led', 'f0'],
+  ['hex', 'hex', 'f3', 'f2', 'f1', 'f0'],
+]);
+
+const mux4 = chip('ex-mux-4', 'Multiplexor 4 a 1', [
+  ['I0', 'switch'],
+  ['I1', 'switch'],
+  ['I2', 'switch'],
+  ['I3', 'switch'],
+  ['S0', 'switch'],
+  ['S1', 'switch'],
+  ['n0', 'not', 'S0'],
+  ['n1', 'not', 'S1'],
+  ['s0', 'and', 'n0', 'n1'],
+  ['s1', 'and', 'S0', 'n1'],
+  ['s2', 'and', 'n0', 'S1'],
+  ['s3', 'and', 'S0', 'S1'],
+  ['a0', 'and', 'I0', 's0'],
+  ['a1', 'and', 'I1', 's1'],
+  ['a2', 'and', 'I2', 's2'],
+  ['a3', 'and', 'I3', 's3'],
+  ['o0', 'or', 'a0', 'a1'],
+  ['o1', 'or', 'a2', 'a3'],
+  ['o', 'or', 'o0', 'o1'],
+  ['Y', 'led', 'o'],
+]);
+
+// One bit of the ALU: op 00 = add, 01 = subtract, 10 = AND, 11 = OR.
+const aluBit = chip('ex-alu-bit', 'ALU de 1 bit', [
+  ['A', 'switch'],
+  ['B', 'switch'],
+  ['Cin', 'switch'],
+  ['OP0', 'switch'],
+  ['OP1', 'switch'],
+  ['inv', 'xor', 'B', 'OP0'],
+  ['sum', 'chip:ex-full-adder', 'A', 'inv', 'Cin'],
+  ['and', 'and', 'A', 'B'],
+  ['or', 'or', 'A', 'B'],
+  ['mux', 'chip:ex-mux-4', 'sum', 'sum', 'and', 'or', 'OP0', 'OP1'],
+  ['Y', 'led', 'mux'],
+  ['Cout', 'led', ['sum', 1]],
+]);
+
+// OP0 doubles as the carry in, which turns "A + not B" into "A - B".
+const alu4 = chip('ex-alu-4', 'ALU de 4 bits', [
+  ['A0', 'switch'],
+  ['A1', 'switch'],
+  ['A2', 'switch'],
+  ['A3', 'switch'],
+  ['B0', 'switch'],
+  ['B1', 'switch'],
+  ['B2', 'switch'],
+  ['B3', 'switch'],
+  ['OP0', 'switch'],
+  ['OP1', 'switch'],
+  ['u0', 'chip:ex-alu-bit', 'A0', 'B0', 'OP0', 'OP0', 'OP1'],
+  ['u1', 'chip:ex-alu-bit', 'A1', 'B1', ['u0', 1], 'OP0', 'OP1'],
+  ['u2', 'chip:ex-alu-bit', 'A2', 'B2', ['u1', 1], 'OP0', 'OP1'],
+  ['u3', 'chip:ex-alu-bit', 'A3', 'B3', ['u2', 1], 'OP0', 'OP1'],
+  ['Y0', 'led', 'u0'],
+  ['Y1', 'led', 'u1'],
+  ['Y2', 'led', 'u2'],
+  ['Y3', 'led', 'u3'],
+  ['Cout', 'led', ['u3', 1]],
+  ['hex', 'hex', 'u3', 'u2', 'u1', 'u0'],
+]);
+
+place(adder4, { Cin: [60, 0], Cout: [520, 680], ...rows(160, { A: [60, 80], B: [60, 140], f: [260, 80], S: [520, 100] }) });
+place(alu4, {
+  OP0: [160, 0],
+  OP1: [160, 60],
+  Cout: [640, 860],
+  hex: [760, 380],
+  ...rows(200, { A: [60, 140], B: [60, 220], u: [340, 140], Y: [640, 160] }),
+});
+place(register4, { CLK: [60, 500], ...rows(120, { D: [60, 40], f: [260, 40], Q: [480, 40] }) });
+place(counter4, { CLK: [60, 40], hex: [640, 200], ...rows(140, { f: [240, 40], Q: [480, 60] }) });
+
+export const EXAMPLES: ChipDef[] = [
+  halfAdder,
+  fullAdder,
+  adder4,
+  mux4,
+  aluBit,
+  alu4,
+  srLatch,
+  dLatch,
+  dFlipFlop,
+  register4,
+  counter4,
+];

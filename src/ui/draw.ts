@@ -1,0 +1,133 @@
+import { chipId, isGate, pinsOf } from '../engine/parts';
+import type { GateType, Part } from '../engine/types';
+import { resolve } from './store';
+
+export const GRID = 20;
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export const NAMES: Record<string, string> = {
+  switch: 'Interruptor',
+  button: 'Botón',
+  clock: 'Reloj',
+  led: 'Luz',
+  hex: 'Display hex',
+  and: 'AND',
+  or: 'OR',
+  not: 'NOT',
+  nand: 'NAND',
+  nor: 'NOR',
+  xor: 'XOR',
+  xnor: 'XNOR',
+};
+
+export const escapeHtml = (text: string) =>
+  text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+export function size(part: Part): { w: number; h: number } {
+  const id = chipId(part.type);
+  const pins = pinsOf(part, resolve);
+  if (id !== undefined) {
+    const longest = (names: string[]) => Math.max(0, ...names.map((n) => n.length));
+    const text = Math.max((resolve(id)?.name.length ?? 1) * 7, (longest(pins.inputs) + longest(pins.outputs)) * 7 + 20);
+    return { w: Math.ceil((text + 20) / GRID) * GRID, h: Math.max(pins.inputs.length, pins.outputs.length, 1) * GRID + 40 };
+  }
+  if (part.type === 'hex') return { w: 60, h: 100 };
+  if (isGate(part.type)) return { w: 60, h: 40 };
+  return { w: 40, h: 40 };
+}
+
+/** Position of a pin relative to the part's top-left corner. */
+export function pinPosition(part: Part, side: 'i' | 'o', index: number): Point {
+  const { w, h } = size(part);
+  const pins = pinsOf(part, resolve);
+  const count = side === 'i' ? pins.inputs.length : pins.outputs.length;
+  const x = side === 'i' ? 0 : w;
+  if (chipId(part.type) !== undefined) return { x, y: 40 + index * GRID };
+  if (part.type === 'hex') return { x, y: 20 + index * GRID };
+  return { x, y: count === 2 ? 10 + index * 20 : h / 2 };
+}
+
+function gateShape(type: GateType): string {
+  const bubble = (cx: number) => `<circle class="body" cx="${cx}" cy="20" r="4"/>`;
+  const and = 'M10 2 H30 A18 18 0 0 1 30 38 H10 Z';
+  const or = 'M8 2 Q22 20 8 38 Q38 38 52 20 Q38 2 8 2 Z';
+  const orNegated = 'M8 2 Q22 20 8 38 Q34 38 46 20 Q34 2 8 2 Z';
+  const xorArc = '<path class="stroke" d="M3 2 Q17 20 3 38"/>';
+  const body = (d: string) => `<path class="body" d="${d}"/>`;
+  switch (type) {
+    case 'and':
+      return body(and);
+    case 'nand':
+      return body('M10 2 H26 A18 18 0 0 1 26 38 H10 Z') + bubble(48);
+    case 'or':
+      return body(or);
+    case 'nor':
+      return body(orNegated) + bubble(50);
+    case 'xor':
+      return xorArc + body(or);
+    case 'xnor':
+      return xorArc + body(orNegated) + bubble(50);
+    case 'not':
+      return body('M10 4 L44 20 L10 36 Z') + bubble(48);
+  }
+}
+
+/** Inner SVG of a part. `level` reads the live value of one of its pins. */
+export function drawPart(part: Part, level: (side: 'i' | 'o', index: number) => number): string {
+  const { w, h } = size(part);
+  const pins = pinsOf(part, resolve);
+  const id = chipId(part.type);
+  let svg = '';
+
+  if (id !== undefined) {
+    svg += `<rect class="body chip" width="${w}" height="${h}" rx="6"/>`;
+    svg += `<text class="title" x="${w / 2}" y="17">${escapeHtml(resolve(id)?.name ?? '¿chip borrado?')}</text>`;
+    pins.inputs.forEach((name, i) => (svg += `<text class="pin-name" x="9" y="${44 + i * GRID}">${escapeHtml(name)}</text>`));
+    pins.outputs.forEach(
+      (name, i) => (svg += `<text class="pin-name end" x="${w - 9}" y="${44 + i * GRID}">${escapeHtml(name)}</text>`),
+    );
+  } else if (isGate(part.type)) {
+    svg += `<rect class="hit" width="${w}" height="${h}"/>`;
+    svg += `<path class="stroke" d="${pins.inputs.map((_, i) => `M0 ${pinPosition(part, 'i', i).y} H${part.type === 'not' ? 10 : 14}`).join(' ')} M50 20 H60"/>`;
+    svg += gateShape(part.type);
+  } else if (part.type === 'switch') {
+    const on = level('o', 0);
+    svg += `<rect class="body" width="40" height="40" rx="6"/>`;
+    svg += `<rect class="${on ? 'lit' : 'unlit'}" x="8" y="12" width="24" height="16" rx="8"/>`;
+    svg += `<circle class="knob" cx="${on ? 24 : 16}" cy="20" r="6"/>`;
+  } else if (part.type === 'button') {
+    svg += `<rect class="body" width="40" height="40" rx="6"/>`;
+    svg += `<circle class="${level('o', 0) ? 'lit' : 'unlit'}" cx="20" cy="20" r="11"/>`;
+  } else if (part.type === 'clock') {
+    svg += `<rect class="body" width="40" height="40" rx="6"/>`;
+    svg += `<path class="${level('o', 0) ? 'wave lit-stroke' : 'wave'}" d="M8 27 V13 H20 V27 H32 V13"/>`;
+  } else if (part.type === 'led') {
+    svg += `<circle class="body" cx="20" cy="20" r="18"/>`;
+    svg += `<circle class="${level('i', 0) ? 'led-on' : 'unlit'}" cx="20" cy="20" r="12"/>`;
+  } else if (part.type === 'hex') {
+    const value = level('i', 0) * 8 + level('i', 1) * 4 + level('i', 2) * 2 + level('i', 3);
+    svg += `<rect class="body" width="${w}" height="${h}" rx="6"/>`;
+    svg += `<text class="digit" x="36" y="66">${value.toString(16).toUpperCase()}</text>`;
+    pins.inputs.forEach((name, i) => (svg += `<text class="pin-name" x="8" y="${24 + i * GRID}">${name}</text>`));
+  }
+
+  if (part.label) svg += `<text class="label" x="${w / 2}" y="${h + 14}">${escapeHtml(part.label)}</text>`;
+
+  for (const side of ['i', 'o'] as const) {
+    const names = side === 'i' ? pins.inputs : pins.outputs;
+    names.forEach((_, i) => {
+      const p = pinPosition(part, side, i);
+      svg += `<circle class="pin ${level(side, i) ? 'high' : ''}" cx="${p.x}" cy="${p.y}" r="5" data-side="${side}" data-pin="${i}"/>`;
+    });
+  }
+  return svg;
+}
+
+export function wirePath(a: Point, b: Point): string {
+  const bend = Math.max(30, Math.abs(b.x - a.x) / 2);
+  return `M${a.x} ${a.y} C${a.x + bend} ${a.y} ${b.x - bend} ${b.y} ${b.x} ${b.y}`;
+}

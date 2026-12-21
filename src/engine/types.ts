@@ -1,0 +1,42 @@
+export type GateType = 'and' | 'or' | 'not' | 'nand' | 'nor' | 'xor' | 'xnor';
+
+/** Built-in part types. Chip instances use `chip:<id>`. */
+export type BuiltinType = GateType | 'switch' | 'button' | 'clock' | 'led' | 'hex';
+
+export interface Part {
+  id: string;
+  type: BuiltinType | `chip:${string}`;
+  x: number;
+  y: number;
+  /** Name shown on inputs and outputs; becomes the pin name inside a chip. */
+  label?: string;
+  /** Position of a switch. */
+  on?: boolean;
+}
+
+export interface PinRef {
+  part: string;
+  pin: number;
+}
+
+/** A wire always goes from an output pin to an input pin. */
+export interface Wire {
+  id: string;
+  from: PinRef;
+  to: PinRef;
+}
+
+export interface Circuit {
+  parts: Part[];
+  wires: Wire[];
+}
+
+export interface ChipDef {
+  id: string;
+  name: string;
+  circuit: Circuit;
+  /** Pin order by part id, when it must not depend on where the parts are. */
+  ports?: { inputs: string[]; outputs: string[] };
+}
+
+export type ChipResolver = (id: string) => ChipDef | undefined;

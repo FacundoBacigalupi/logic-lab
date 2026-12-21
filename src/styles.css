@@ -1,0 +1,130 @@
+:root {
+  color-scheme: dark;
+  --bg: #12151b;
+  --panel: #1a1f28;
+  --line: #2c3442;
+  --text: #dbe2ee;
+  --muted: #8591a5;
+  --wire: #566077;
+  --high: #3ddc84;
+  --accent: #5aa9ff;
+  font: 14px/1.4 system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  user-select: none;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+header strong { margin-right: 10px; }
+.separator { width: 1px; height: 22px; margin: 0 6px; background: var(--line); }
+
+button, select, input {
+  font: inherit;
+  color: inherit;
+  background: #232a36;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 10px;
+}
+button:not(:disabled) { cursor: pointer; }
+button:not(:disabled):hover { border-color: var(--accent); }
+
+main { flex: 1; display: flex; min-height: 0; }
+
+aside {
+  width: 240px;
+  overflow-y: auto;
+  padding: 0 12px 12px;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+}
+aside h2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 16px 0 6px; }
+aside ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+aside li { display: flex; gap: 4px; }
+aside .item { flex: 1; text-align: left; cursor: grab; }
+aside .small { font-size: 12px; padding: 2px 6px; color: var(--muted); }
+aside .hint { color: var(--muted); font-size: 12px; }
+
+section { flex: 1; position: relative; display: flex; flex-direction: column; min-width: 0; }
+
+#board {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  touch-action: none;
+  background-image: radial-gradient(circle at 0 0, #2a313f 1px, transparent 1.5px);
+}
+
+#crumbs, #inspector { position: absolute; top: 10px; display: flex; align-items: center; gap: 6px; }
+#crumbs { left: 10px; }
+#crumbs button:disabled { font-weight: 600; }
+#inspector { right: 10px; }
+#inspector input { width: 130px; margin-left: 6px; }
+
+#empty { position: absolute; inset: 40% 0 auto; text-align: center; color: var(--muted); pointer-events: none; }
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 4px 10px;
+  font-size: 12px;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+}
+#status { color: #ffc857; }
+
+/* Board */
+svg text { fill: var(--text); font-size: 12px; text-anchor: middle; pointer-events: none; }
+svg text.title { font-weight: 600; }
+svg text.pin-name { font-size: 11px; fill: var(--muted); text-anchor: start; }
+svg text.pin-name.end { text-anchor: end; }
+svg text.label { fill: var(--muted); }
+svg text.digit { font: 600 44px ui-monospace, monospace; fill: var(--high); }
+
+.part { cursor: move; }
+.body { fill: #232a36; stroke: #7b879c; stroke-width: 1.5; }
+.body.chip { fill: #202837; }
+.stroke { fill: none; stroke: #7b879c; stroke-width: 1.5; }
+.hit { fill: transparent; }
+.part.selected .body { stroke: var(--accent); stroke-width: 2.5; }
+.unlit { fill: #3a4354; }
+.lit { fill: var(--high); }
+.led-on { fill: #ffd23f; filter: drop-shadow(0 0 8px #ffd23f); }
+.knob { fill: #fff; }
+.wave { fill: none; stroke: var(--muted); stroke-width: 2; }
+.lit-stroke { stroke: var(--high); }
+
+.pin { fill: var(--bg); stroke: #7b879c; stroke-width: 1.5; cursor: crosshair; }
+.pin.high { fill: var(--high); stroke: var(--high); }
+.pin:hover { stroke: var(--accent); stroke-width: 3; }
+
+.wire path { fill: none; stroke-linejoin: round; }
+.junction { fill: var(--wire); pointer-events: none; }
+.junction.high { fill: var(--high); }
+.wire .grab { stroke: transparent; stroke-width: 10; cursor: pointer; }
+.wire .line { stroke: var(--wire); stroke-width: 2; pointer-events: none; }
+.wire.high .line { stroke: var(--high); }
+.wire.selected .line { stroke: var(--accent); stroke-width: 3.5; }
+.ghost { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 5 4; pointer-events: none; }
+.selection { fill: #5aa9ff1a; stroke: var(--accent); stroke-dasharray: 4 3; }

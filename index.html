@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Logic Lab</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27><circle cx=%278%27 cy=%278%27 r=%277%27 fill=%27%23ffd23f%27/></svg>" />
+  </head>
+  <body>
+    <header>
+      <strong>Logic Lab</strong>
+      <button id="new">Nuevo</button>
+      <button id="save" title="Ctrl+S">Guardar</button>
+      <button id="save-as">Guardar como…</button>
+      <button id="undo" title="Ctrl+Z">Deshacer</button>
+      <button id="fit">Centrar</button>
+      <span class="separator"></span>
+      <button id="play"></button>
+      <button id="step">Paso</button>
+      <select id="speed" title="Velocidad del reloj">
+        <option value="0.5">0,5 Hz</option>
+        <option value="1" selected>1 Hz</option>
+        <option value="4">4 Hz</option>
+        <option value="16">16 Hz</option>
+      </select>
+      <span class="separator"></span>
+      <button id="export">Exportar</button>
+      <button id="import">Importar</button>
+      <input id="file" type="file" accept=".json,application/json" hidden />
+    </header>
+    <main>
+      <aside id="palette"></aside>
+      <section>
+        <nav id="crumbs"></nav>
+        <div id="inspector" hidden><label>Nombre <input id="label" maxlength="12" /></label></div>
+        <svg id="board"><g id="scene"></g></svg>
+        <p id="empty">
+          Arrastrá piezas desde la izquierda y unilas tirando de un punto a otro.<br />
+          O tocá «abrir» en un ejemplo para verlo funcionar.
+        </p>
+        <footer>
+          <span id="status"></span>
+          <span>Doble clic: entrar a un chip · Clic central o Supr: borrar · Ctrl+D: duplicar · Rueda: zoom · Clic derecho: mover la vista</span>
+        </footer>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

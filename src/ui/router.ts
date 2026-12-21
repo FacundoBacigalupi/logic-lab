@@ -1,0 +1,218 @@
+/**
+ * Orthogonal wire router: A* over a grid, going around parts. Wires from the
+ * same output share their path; wires from different outputs avoid running on
+ * top of each other.
+ */
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export interface Box extends Point {
+  w: number;
+  h: number;
+}
+
+export interface Request {
+  from: Point;
+  to: Point;
+  /** Wires with the same net come from the same output. */
+  net: string;
+}
+
+export const STEP = 10;
+const MARGIN = 6; // free cells around the outermost parts
+const DIRS = [
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+  [0, -1],
+];
+
+const TURN = 4;
+const CROSS = 3;
+const OVERLAP = 40;
+const NEAR_PART = 2;
+const FOREIGN_PIN = 40;
+
+/** A plain three-segment wire, used while dragging and when there is no way through. */
+export function elbow(from: Point, to: Point): Point[] {
+  const x = to.x > from.x ? Math.round((from.x + to.x) / 2 / STEP) * STEP : from.x + STEP * 2;
+  return [from, { x, y: from.y }, { x, y: to.y }, to];
+}
+
+export function route(boxes: Box[], requests: Request[]): Point[][] {
+  const points = [...requests.flatMap((r) => [r.from, r.to]), ...boxes, ...boxes.map((b) => ({ x: b.x + b.w, y: b.y + b.h }))];
+  if (!requests.length) return [];
+  const left = Math.floor(Math.min(...points.map((p) => p.x)) / STEP) - MARGIN;
+  const top = Math.floor(Math.min(...points.map((p) => p.y)) / STEP) - MARGIN;
+  const cols = Math.ceil(Math.max(...points.map((p) => p.x)) / STEP) - left + MARGIN + 1;
+  const rows = Math.ceil(Math.max(...points.map((p) => p.y)) / STEP) - top + MARGIN + 1;
+  const cells = cols * rows;
+  // Absurdly spread out boards are not worth searching.
+  if (cells > 250_000) return requests.map((r) => elbow(r.from, r.to));
+
+  const cellOf = (p: Point) => (Math.round(p.y / STEP) - top) * cols + Math.round(p.x / STEP) - left;
+
+  const blocked = new Uint8Array(cells);
+  const base = new Float32Array(cells);
+  for (const box of boxes) {
+    const x0 = Math.round(box.x / STEP) - left;
+    const y0 = Math.round(box.y / STEP) - top;
+    const x1 = Math.round((box.x + box.w) / STEP) - left;
+    const y1 = Math.round((box.y + box.h) / STEP) - top;
+    for (let y = y0 - 1; y <= y1 + 1; y++) {
+      for (let x = x0 - 1; x <= x1 + 1; x++) {
+        if (x >= x0 && x <= x1 && y >= y0 && y <= y1) blocked[y * cols + x] = 1;
+        else base[y * cols + x] = NEAR_PART;
+      }
+    }
+  }
+
+  // The cell right after an output and right before an input belong to that net.
+  const stubs = new Map<number, string>();
+  for (const r of requests) {
+    stubs.set(cellOf(r.from) + 1, r.net);
+    stubs.set(cellOf(r.to) - 1, r.net);
+  }
+
+  // Per cell and orientation (0 horizontal, 1 vertical), the nets already there.
+  const used: (Set<string> | undefined)[] = new Array(cells * 2);
+  const result: Point[][] = new Array(requests.length);
+  const length = (r: Request) => Math.abs(r.to.x - r.from.x) + Math.abs(r.to.y - r.from.y);
+  const order = requests.map((_, i) => i).sort((a, b) => length(requests[a]) - length(requests[b]));
+
+  const best = new Float64Array(cells * 4);
+  const parent = new Int32Array(cells * 4);
+  const heap: [number, number, number][] = []; // [estimate, cost, state]
+
+  const push = (item: [number, number, number]) => {
+    let i = heap.push(item) - 1;
+    while (i > 0) {
+      const up = (i - 1) >> 1;
+      if (heap[up][0] <= item[0]) break;
+      heap[i] = heap[up];
+      i = up;
+    }
+    heap[i] = item;
+  };
+  const pop = () => {
+    const first = heap[0];
+    const last = heap.pop()!;
+    if (heap.length) {
+      let i = 0;
+      for (;;) {
+        let down = i * 2 + 1;
+        if (down >= heap.length) break;
+        if (down + 1 < heap.length && heap[down + 1][0] < heap[down][0]) down++;
+        if (heap[down][0] >= last[0]) break;
+        heap[i] = heap[down];
+        i = down;
+      }
+      heap[i] = last;
+    }
+    return first;
+  };
+
+  for (const index of order) {
+    const { from, to, net } = requests[index];
+    const start = cellOf(from) + 1;
+    const goal = cellOf(to) - 1;
+    const gx = goal % cols;
+    const gy = Math.floor(goal / cols);
+    const estimate = (cell: number) => Math.abs((cell % cols) - gx) + Math.abs(Math.floor(cell / cols) - gy);
+
+    best.fill(Infinity);
+    heap.length = 0;
+    best[start * 4] = 0;
+    parent[start * 4] = -1;
+    push([estimate(start), 0, start * 4]);
+    let end = -1;
+
+    while (heap.length) {
+      const [, cost, state] = pop();
+      if (cost > best[state]) continue;
+      const cell = state >> 2;
+      const dir = state & 3;
+      if (cell === goal) {
+        end = state;
+        break;
+      }
+      for (let next = 0; next < 4; next++) {
+        if (next === (dir + 2) % 4) continue;
+        const x = (cell % cols) + DIRS[next][0];
+        const y = Math.floor(cell / cols) + DIRS[next][1];
+        if (x < 0 || y < 0 || x >= cols || y >= rows) continue;
+        const to = y * cols + x;
+        if (blocked[to]) continue;
+        const axis = next & 1;
+        const along = used[to * 2 + axis];
+        const across = used[to * 2 + 1 - axis];
+        const shared = along?.has(net) ?? false;
+        let step = shared ? 0.5 : 1;
+        step += base[to];
+        if (next !== dir) step += TURN;
+        if (along && !shared) step += OVERLAP;
+        if (across && !across.has(net)) step += CROSS;
+        const owner = stubs.get(to);
+        if (owner !== undefined && owner !== net) step += FOREIGN_PIN;
+        const total = cost + step;
+        const key = to * 4 + next;
+        if (total < best[key]) {
+          best[key] = total;
+          parent[key] = state;
+          push([total + estimate(to), total, key]);
+        }
+      }
+    }
+
+    if (end < 0) {
+      result[index] = elbow(from, to);
+      continue;
+    }
+
+    const path: number[] = [];
+    for (let state = end; state >= 0; state = parent[state]) path.push(state >> 2);
+    path.reverse();
+    const all = [cellOf(from), ...path, cellOf(to)];
+    for (let i = 1; i < all.length; i++) {
+      const axis = Math.abs(all[i] - all[i - 1]) === 1 ? 0 : 1;
+      for (const cell of [all[i - 1], all[i]]) (used[cell * 2 + axis] ??= new Set()).add(net);
+    }
+    result[index] = corners(all.map((c) => ({ x: ((c % cols) + left) * STEP, y: (Math.floor(c / cols) + top) * STEP })));
+  }
+  return result;
+}
+
+/** Keeps only the ends and the turns of a path. */
+function corners(path: Point[]): Point[] {
+  return path.filter((p, i) => {
+    const a = path[i - 1];
+    const b = path[i + 1];
+    return !a || !b || !((a.x === p.x && p.x === b.x) || (a.y === p.y && p.y === b.y));
+  });
+}
+
+/** Points where the wires of one net branch, to tell them apart from crossings. */
+export function junctions(paths: Point[][]): Point[] {
+  const neighbours = new Map<string, Set<string>>();
+  const link = (a: string, b: string) => (neighbours.get(a) ?? neighbours.set(a, new Set()).get(a)!).add(b);
+  for (const path of paths) {
+    for (let i = 1; i < path.length; i++) {
+      const a = path[i - 1];
+      const b = path[i];
+      const steps = (Math.abs(b.x - a.x) + Math.abs(b.y - a.y)) / STEP;
+      for (let s = 0; s < steps; s++) {
+        const at = (k: number) => `${a.x + ((b.x - a.x) * k) / steps},${a.y + ((b.y - a.y) * k) / steps}`;
+        link(at(s), at(s + 1));
+        link(at(s + 1), at(s));
+      }
+    }
+  }
+  return [...neighbours]
+    .filter(([, others]) => others.size > 2)
+    .map(([key]) => {
+      const [x, y] = key.split(',').map(Number);
+      return { x, y };
+    });
+}
