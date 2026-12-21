@@ -6,6 +6,7 @@ import { BUILTINS, drawPart, escapeHtml, GRID, partName, pinPosition, size, wire
 import { language, setLanguage, t, type Key } from './ui/i18n';
 import { elbow, junctions, route } from './ui/router';
 import * as store from './ui/store';
+import { theme, toggleTheme } from './ui/theme';
 import './styles.css';
 
 const $ = <T extends Element = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -626,7 +627,16 @@ function translate(): void {
   document.documentElement.lang = language;
   for (const element of document.querySelectorAll<HTMLElement>('[data-text]')) element.innerHTML = t(element.dataset.text as Key);
   $<HTMLSelectElement>('#speed').title = t('speed');
+  document.title = t('title');
+  const button = $<HTMLButtonElement>('#theme');
+  button.textContent = theme === 'dark' ? '☀️' : '🌙';
+  button.title = button.ariaLabel = t(theme === 'dark' ? 'toLight' : 'toDark');
 }
+
+$('#theme').addEventListener('click', () => {
+  toggleTheme();
+  translate();
+});
 
 $('#language').addEventListener('click', () => {
   setLanguage(language === 'es' ? 'en' : 'es');

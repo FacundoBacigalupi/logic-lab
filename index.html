@@ -4,11 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Logic Lab</title>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27><circle cx=%278%27 cy=%278%27 r=%277%27 fill=%27%23ffd23f%27/></svg>" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   </head>
   <body>
     <header>
-      <strong>Logic Lab</strong>
+      <h1><img src="/icon.svg" alt="" width="28" height="28" />Logic<span>Lab</span></h1>
       <button id="new" data-text="new"></button>
       <button id="save" title="Ctrl+S" data-text="save"></button>
       <button id="save-as" data-text="saveAs"></button>
@@ -28,6 +28,7 @@
       <button id="import" data-text="import"></button>
       <span class="separator"></span>
       <button id="language" data-text="otherLanguage"></button>
+      <button id="theme"></button>
       <input id="file" type="file" accept=".json,application/json" hidden />
     </header>
     <main>

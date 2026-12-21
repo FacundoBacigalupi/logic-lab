@@ -2,13 +2,37 @@
   color-scheme: dark;
   --bg: #12151b;
   --panel: #1a1f28;
+  --surface: #232a36;
+  --chip: #202837;
   --line: #2c3442;
+  --dot: #2a313f;
   --text: #dbe2ee;
   --muted: #8591a5;
+  --outline: #7b879c;
+  --off: #3a4354;
   --wire: #566077;
   --high: #3ddc84;
   --accent: #5aa9ff;
+  --warning: #ffc857;
   font: 14px/1.4 system-ui, sans-serif;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f4f6fa;
+  --panel: #ffffff;
+  --surface: #ffffff;
+  --chip: #eaf0fb;
+  --line: #d5dce8;
+  --dot: #c9d1df;
+  --text: #1c2432;
+  --muted: #5b677c;
+  --outline: #55627a;
+  --off: #cdd4e0;
+  --wire: #8b96ab;
+  --high: #12a150;
+  --accent: #1f6fd6;
+  --warning: #9a6200;
 }
 
 * { box-sizing: border-box; }
@@ -34,13 +58,29 @@ header {
   background: var(--panel);
   border-bottom: 1px solid var(--line);
 }
-header strong { margin-right: 10px; }
+h1 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 14px 0 0;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+h1 img { margin-right: 2px; }
+h1 span {
+  margin-left: -5px;
+  background: linear-gradient(120deg, var(--high), var(--accent));
+  background-clip: text;
+  color: transparent;
+}
+#theme { margin-left: auto; }
 .separator { width: 1px; height: 22px; margin: 0 6px; background: var(--line); }
 
 button, select, input {
   font: inherit;
   color: inherit;
-  background: #232a36;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 6px;
   padding: 4px 10px;
@@ -71,7 +111,7 @@ section { flex: 1; position: relative; display: flex; flex-direction: column; mi
   width: 100%;
   min-height: 0;
   touch-action: none;
-  background-image: radial-gradient(circle at 0 0, #2a313f 1px, transparent 1.5px);
+  background-image: radial-gradient(circle at 0 0, var(--dot) 1px, transparent 1.5px);
 }
 
 #crumbs, #inspector { position: absolute; top: 10px; display: flex; align-items: center; gap: 6px; }
@@ -92,7 +132,7 @@ footer {
   color: var(--muted);
   border-top: 1px solid var(--line);
 }
-#status { color: #ffc857; }
+#status { color: var(--warning); }
 
 /* Board */
 svg text { fill: var(--text); font-size: 12px; text-anchor: middle; pointer-events: none; }
@@ -103,19 +143,19 @@ svg text.label { fill: var(--muted); }
 svg text.digit { font: 600 44px ui-monospace, monospace; fill: var(--high); }
 
 .part { cursor: move; }
-.body { fill: #232a36; stroke: #7b879c; stroke-width: 1.5; }
-.body.chip { fill: #202837; }
-.stroke { fill: none; stroke: #7b879c; stroke-width: 1.5; }
+.body { fill: var(--surface); stroke: var(--outline); stroke-width: 1.5; }
+.body.chip { fill: var(--chip); }
+.stroke { fill: none; stroke: var(--outline); stroke-width: 1.5; }
 .hit { fill: transparent; }
 .part.selected .body { stroke: var(--accent); stroke-width: 2.5; }
-.unlit { fill: #3a4354; }
+.unlit { fill: var(--off); }
 .lit { fill: var(--high); }
 .led-on { fill: #ffd23f; filter: drop-shadow(0 0 8px #ffd23f); }
 .knob { fill: #fff; }
 .wave { fill: none; stroke: var(--muted); stroke-width: 2; }
 .lit-stroke { stroke: var(--high); }
 
-.pin { fill: var(--bg); stroke: #7b879c; stroke-width: 1.5; cursor: crosshair; }
+.pin { fill: var(--bg); stroke: var(--outline); stroke-width: 1.5; cursor: crosshair; }
 .pin.high { fill: var(--high); stroke: var(--high); }
 .pin:hover { stroke: var(--accent); stroke-width: 3; }
 

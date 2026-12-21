@@ -1,8 +1,8 @@
-# Logic Lab
+# <img src="public/icon.svg" alt="" width="34" align="top"> Logic Lab
 
 > 📚 Educational project, built with the help of AI.
 
-Interactive logic circuit simulator in the browser: wire up gates, save the circuit as a chip and use it to build bigger ones, from a half adder to a 4-bit ALU. The interface is available in Spanish and English.
+Interactive logic circuit simulator in the browser: wire up gates, save the circuit as a chip and use it to build bigger ones, from a half adder to a 4-bit ALU. The interface is available in Spanish and English, with dark and light themes.
 
 ![4-bit ALU](Docs/img/alu.png)
 
@@ -12,6 +12,9 @@ Interactive logic circuit simulator in the browser: wire up gates, save the circ
 <tr>
 <td align="center"><img src="Docs/img/counter.png" alt="4-bit counter made of D flip-flops, with a hex display" width="420"><br>Counter</td>
 <td align="center"><img src="Docs/img/inside.png" alt="Inside one bit of the ALU: gates, a full adder and a multiplexer" width="420"><br>Inside a chip</td>
+</tr>
+<tr>
+<td align="center" colspan="2"><img src="Docs/img/light.png" alt="4-bit ALU in the light theme" width="420"><br>Light theme</td>
 </tr>
 </table>
 
