@@ -1,0 +1,26 @@
+# TODO
+
+## Gates
+
+- [ ] Make a chip from a selection, not only from the whole board
+- [ ] Keep wires in place when the pins of a chip in use change (they are connected by index)
+- [ ] Route wires while dragging (they are drawn as simple elbows until released)
+- [ ] Tidier layout for the busiest examples, such as the multiplexer
+- [ ] More examples: decoder, shift register, RAM, a small CPU
+- [ ] More parts: seven-segment display, constants, buses
+- [ ] Challenges: build each piece starting from NAND
+- [ ] Touch support (middle and right click have no equivalent)
+
+## Project
+
+- [ ] Publish the site (for example, GitHub Pages)
+- [ ] Choose a license
+- [ ] Tests for the editor; only the engine and the router are covered
+- [ ] Try export, import and deleting a library chip by hand
+
+## Later: microcontroller
+
+- [ ] Arduino as one more part, with its pins wired to the circuit
+- [ ] Emulate the chip in the browser ([avr8js](https://github.com/wokwi/avr8js) is a candidate)
+- [ ] Compile sketches (likely a small server running `arduino-cli`)
+- [ ] Code editor, serial monitor and more simulated components

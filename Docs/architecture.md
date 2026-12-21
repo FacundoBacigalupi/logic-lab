@@ -1,0 +1,34 @@
+# Architecture
+
+| File | Contents |
+|---|---|
+| `src/engine/types.ts` | `Circuit` (parts and wires) and `ChipDef` |
+| `src/engine/parts.ts` | Gate functions, pins of each part, chip ports |
+| `src/engine/simulator.ts` | Flattening and signal propagation |
+| `src/engine/examples.ts` | Built-in library and its layout |
+| `src/ui/draw.ts` | SVG of each part and pin positions |
+| `src/ui/router.ts` | Wire routing |
+| `src/ui/store.ts` | Library, board draft, export and import |
+| `src/main.ts` | Editor state, input handling and rendering |
+
+## Simulation
+
+The simulator flattens the circuit, chips included, into gates and signals. Chip boundaries are aliases, so they add no delay. A part inside a chip is addressed by path, such as `partId/innerId`, which is also how the live inside view reads values.
+
+A change queues the gates that read the signal, and they are evaluated one at a time until the queue is empty. Evaluating in sequence lets latches settle instead of flipping forever. A loop that never settles stops at a step limit and is reported as oscillating.
+
+What a memory holds at power-on depends on the order of its gates. The latch examples list the inverted gate first so that Q starts at 0.
+
+When the circuit is edited, a new simulator takes the signal values of the previous one, so memories keep their content.
+
+## Chips
+
+A chip is a saved circuit referenced as `chip:<id>`, not a copy. Its pins come from its switches, buttons (inputs) and lights (outputs), ordered by position; examples fix the order with `ports` so their layout can change. Wires refer to pins by index.
+
+## Wire routing
+
+A* over a 10 px grid. Parts are obstacles, turns and crossings cost extra, wires from the same output share their path and wires from different outputs avoid overlapping. Results are cached until the geometry changes. Pins must therefore sit on multiples of 10.
+
+## Storage
+
+`localStorage`: `logic-lab.library` (own chips) and `logic-lab.draft` (the board). Exported files are `{ "format": "logic-lab", "version": 1, "chips": [...] }`.
