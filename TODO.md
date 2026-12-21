@@ -16,7 +16,7 @@
 - [ ] Publish the site (for example, GitHub Pages)
 - [ ] Tests for the editor; only the engine and the router are covered
 - [ ] Try export, import and deleting a library chip by hand
-- [ ] Vitest has a few times reported "no tests" right after files changed; not reproduced on demand
+- [ ] Vitest fails with "no tests" when started from a path with a lowercase drive letter (`c:\`): use `C:\`
 
 ## Later: microcontroller
 

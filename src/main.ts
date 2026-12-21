@@ -326,6 +326,9 @@ function renderInspector(): void {
   }
 }
 
+const CLOSED_KEY = 'logic-lab.closed-groups';
+const closedGroups = new Set<string>(JSON.parse(localStorage.getItem(CLOSED_KEY) ?? '[]') as string[]);
+
 function renderPalette(): void {
   const item = (type: string, name: string, extra = '') =>
     `<li><button class="item" draggable="true" data-type="${escapeHtml(type)}">${escapeHtml(name)}</button>${extra}</li>`;
@@ -336,16 +339,18 @@ function renderPalette(): void {
       `<button class="small" data-open="${escapeHtml(id)}" title="${t('openTitle')}">${t('open')}</button>` +
         (own ? `<button class="small" data-delete="${escapeHtml(id)}" title="${t('delete')}">✕</button>` : ''),
     );
-  const group = (title: string, items: string) => `<h2>${title}</h2><ul>${items}</ul>`;
+  const group = (id: string, title: string, items: string) =>
+    `<details data-group="${id}" ${closedGroups.has(id) ? '' : 'open'}><summary>${title}</summary><ul>${items}</ul></details>`;
   const builtins = (types: BuiltinType[]) => types.map((type) => item(type, partName(type))).join('');
   $('#palette').innerHTML =
-    group(t('io'), builtins(BUILTINS.slice(0, 5))) +
-    group(t('gates'), builtins(BUILTINS.slice(5))) +
+    group('io', t('io'), builtins(BUILTINS.slice(0, 5))) +
+    group('gates', t('gates'), builtins(BUILTINS.slice(5))) +
     group(
+      'mine',
       t('mine'),
       store.library.map((c) => chipItem(c.id, c.name, true)).join('') || `<li class="hint">${t('none')}</li>`,
     ) +
-    group(t('examples'), EXAMPLES.map((c) => chipItem(c.id, store.chipName(c.id)!, false)).join(''));
+    group('examples', t('examples'), EXAMPLES.map((c) => chipItem(c.id, store.chipName(c.id)!, false)).join(''));
 }
 
 // ---------------------------------------------------------------- pointer
@@ -488,6 +493,19 @@ board.addEventListener(
 
 const palette = $('#palette');
 let cascade = 0;
+
+// The toggle event does not bubble, so it is caught on the way down.
+palette.addEventListener(
+  'toggle',
+  (event) => {
+    const list = event.target as HTMLDetailsElement;
+    const id = list.dataset.group!;
+    if (list.open) closedGroups.delete(id);
+    else closedGroups.add(id);
+    localStorage.setItem(CLOSED_KEY, JSON.stringify([...closedGroups]));
+  },
+  true,
+);
 
 palette.addEventListener('click', (event) => {
   const button = (event.target as HTMLElement).closest('button');

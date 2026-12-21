@@ -2,6 +2,10 @@
 
 The interface is in Spanish or English, following the browser; the «English» / «Español» button switches it. The sun and moon button switches between dark and light.
 
+## Lists
+
+Click a title on the left panel to fold or unfold its list; it is remembered.
+
 ## Building a circuit
 
 Drag parts from the left panel (or click them) and pull a wire from one pin to another. A wire goes from an output to an input, and an input takes a single wire: a new one replaces it. Unconnected inputs read 0.
