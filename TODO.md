@@ -14,7 +14,6 @@
 ## Project
 
 - [ ] Publish the site (for example, GitHub Pages)
-- [ ] Choose a license
 - [ ] Tests for the editor; only the engine and the router are covered
 - [ ] Try export, import and deleting a library chip by hand
 

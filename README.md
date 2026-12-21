@@ -42,3 +42,7 @@ TypeScript and Vite, drawing in SVG, with no runtime dependencies. Tests with Vi
 ## Documentation
 
 [Usage](Docs/usage.md) · [Architecture](Docs/architecture.md) · [Development](Docs/development.md) · [TODO](TODO.md)
+
+## License
+
+[MIT](LICENSE) © 2026 Facundo Bacigalupi.
